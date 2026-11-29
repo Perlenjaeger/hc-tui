@@ -140,7 +140,9 @@ fn parent_linked_view(linked: bool) -> View {
 
 #[test]
 fn with_the_setting_off_parent_links_leave_the_projection_unchanged() {
-    let off = ReadOptions::default();
+    let off = ReadOptions {
+        nest_workers: false,
+    };
     let unlinked = parent_linked_view(false);
     let linked = parent_linked_view(true);
     let reference = crate::project::project_with_options(&unlinked, Some("t3"), off);
