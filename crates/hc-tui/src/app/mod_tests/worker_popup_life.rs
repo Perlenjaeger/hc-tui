@@ -235,6 +235,27 @@ async fn reading_a_done_worker_in_the_popup_marks_it_seen() {
 }
 
 #[tokio::test]
+async fn a_painted_worker_kept_later_shows_no_stale_unread_marker() {
+    let mut app = unseen_done_app("t5");
+    let mut requests = with_openers(&mut app);
+    app.open_worker_popup("t5".into());
+    let _core = paint_popup(&mut app, &mut requests).await;
+    draw_to(&mut app, 120, 40);
+    assert_eq!(status_of(&app, "t5"), AgentStatus::Idle);
+    super::worker_fixture::edit_inventory(&mut app, |terms| {
+        for terminal in terms.iter_mut().filter(|terminal| terminal.address == "t5") {
+            terminal.labels.insert("herdr.space".into(), "S".into());
+            terminal.labels.insert("herdr.tab".into(), "kept".into());
+        }
+    });
+    assert_eq!(
+        status_of(&app, "t5"),
+        AgentStatus::Idle,
+        "the painted popup acknowledged the completion before the keep"
+    );
+}
+
+#[tokio::test]
 async fn an_unpainted_popup_already_counts_as_viewing_for_seen() {
     let mut app = unseen_done_app("t5");
     app.open_worker_popup("t5".into());
