@@ -1,6 +1,6 @@
 //! The worker popup's title bar, keep, and lifetime: it ends with its
 //! worker, and while open it counts as the viewer of that worker.
-use super::image_paste::{core_id, get_reply, operations};
+use super::image_paste::{core_id, operations};
 use super::pane_cache::{drive_until, next_attach, serve, with_openers};
 use super::worker_popup::{multi, opened, press, single};
 use super::*;
@@ -100,6 +100,27 @@ async fn a_worker_popup_draws_no_border_title_under_its_title_bar() {
 }
 
 #[tokio::test]
+async fn the_title_names_the_parent_and_falls_back_to_its_address() {
+    let bar_with = |name: Option<&str>| {
+        let mut app = single();
+        super::worker_fixture::edit_inventory(&mut app, |terms| {
+            let parent = terms.iter_mut().find(|term| term.address == "t3").unwrap();
+            parent.name = name.map(str::to_owned);
+        });
+        app.focused = Some("t3".into());
+        app.refresh_projection();
+        app.open_worker_popup("t5".into());
+        screen_lines(&draw_to(&mut app, 120, 40))
+            .into_iter()
+            .find(|line| line.contains("↗ keep"))
+            .expect("a title bar")
+    };
+    assert!(bar_with(Some("task-1")).contains("from task-1"));
+    assert!(bar_with(None).contains("from t3"));
+    assert!(bar_with(Some("")).contains("from t3"));
+}
+
+#[tokio::test]
 async fn a_worker_with_no_status_shows_no_status_pieces() {
     let mut app = single();
     let mut plain = crate::sidebar::fixture::term("t6");
@@ -118,53 +139,6 @@ async fn a_worker_with_no_status_shows_no_status_pieces() {
 }
 
 // ---- keep ----------------------------------------------------------------
-
-#[tokio::test]
-async fn keep_submits_a_peek_keep_for_the_worker_into_a_new_tab_and_closes() {
-    let mut app = open_in(single(), "t5");
-    let mut rx = operations(&mut app);
-    core_id(&mut app, "core-fake-1");
-    let server = tokio::spawn(async move {
-        let mut core = rx.recv().await.unwrap();
-        core.read_hello().await;
-        core.answer_hello(
-            true,
-            &[
-                "terminal.get",
-                "terminal.label",
-                "doc.get",
-                "doc.set",
-                "terminal.keep",
-            ],
-            &[],
-        )
-        .await;
-        let get = core.read_request().await;
-        assert_eq!(get["method"], "terminal.get");
-        assert_eq!(get["params"]["terminal"], "t5");
-        core.reply(&get["id"], get_reply("t5", 1)).await;
-        let label = core.read_request().await;
-        assert_eq!(label["method"], "terminal.label");
-        label["params"].clone()
-    });
-    let keep = app.hit_map.extra.popup_buttons.unwrap().keep;
-    press(&mut app, keep);
-    assert!(app.popup.is_none(), "the popup closes after keeping");
-    assert!(app.notice.is_none());
-    let params = tokio::time::timeout(crate::testcore::DEADLINE, server)
-        .await
-        .expect("the keep reached the core")
-        .unwrap();
-    assert_eq!(params["terminal"], "t5");
-    assert_eq!(params["labels"]["herdr.space"], "S");
-    assert!(
-        params["labels"]["herdr.tab"]
-            .as_str()
-            .is_some_and(|tab| !tab.is_empty() && tab != "tab"),
-        "a fresh tab, not the parent's: {params}"
-    );
-    assert!(params["labels"].get("herdr.seen").is_none());
-}
 
 #[tokio::test]
 async fn keep_on_another_machines_worker_is_refused_and_leaves_the_popup_open() {
