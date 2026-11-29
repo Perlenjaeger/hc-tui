@@ -125,3 +125,35 @@ async fn a_remote_worker_opens_from_its_row_and_the_endpoint_walk() {
     assert_eq!(opened(&app), Some("host-a/t5"));
     assert_eq!(app.focused.as_deref(), Some("host-a/t3"));
 }
+
+#[rustfmt::skip]
+#[tokio::test]
+async fn a_restored_focus_on_a_now_hidden_worker_moves_to_its_parent() {
+    let mut app = single();
+    app.view.documents_mut().insert(
+        hc_proto::watch::DocKey { machine: None, name: "hc-tui".into() },
+        Arc::new(hc_proto::watch::Document {
+            value: serde_json::json!({"schema":1,"focus":"t5"}), version: 1, ..Default::default()
+        }),
+    );
+    app.reconcile_published_view();
+    assert_eq!(app.focused.as_deref(), Some("t3"));
+    assert!(app.projection.snapshot.focused_tab_id.is_some());
+    assert!(app.projection.snapshot.panes.iter().any(|pane| pane.pane_id == "t3"));
+}
+
+#[rustfmt::skip]
+#[tokio::test]
+async fn reloading_nesting_on_moves_focus_off_a_now_hidden_worker() {
+    let mut app = single();
+    app.shell.nest_worker_terminals = false;
+    focus(&mut app, "t5");
+    assert!(app.projection.snapshot.panes.iter().any(|pane| pane.pane_id == "t5"));
+    let root = crate::test_support::TestDir::new("hctui-worker-reload");
+    app.shell.local_config_path = root.join("config.toml");
+    std::fs::write(&app.shell.local_config_path, "[ui]\n").unwrap();
+    app.on_action(A::ReloadConfig, 120);
+    assert!(app.shell.nest_worker_terminals);
+    assert_eq!(app.focused.as_deref(), Some("t3"));
+    assert!(app.projection.snapshot.focused_tab_id.is_some());
+}
