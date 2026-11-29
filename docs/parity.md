@@ -865,8 +865,9 @@ Everything else on the compared surfaces still diffs normally.
     space's tab.
   - A kept worker leaves the tree. The app shows a kept child once, still
     under its parent.
-  - A worker whose parent is on another machine falls back to a tab, and
-    its keep is refused. The app still nests it.
+  - Keep is refused when the worker's own machine is not the focused machine
+    (#77's machine check), wherever its parent is. A worker whose parent is
+    on another machine still falls back to a tab here, where the app nests it.
   - An unnamed worker shows its address when the configured rows contain
     the `workspace` token, as the default rows do; the app tries its own
     template and program name first.
