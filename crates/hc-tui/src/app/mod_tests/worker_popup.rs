@@ -8,6 +8,7 @@ use hc_proto::terminal::Terminal;
 
 pub(super) use super::worker_fixture::{child, multi, opened, press, row_app, single, spaced};
 
+#[rustfmt::skip]
 fn worker(address: &str, parent: &str, created_ms: u64) -> Terminal {
     let mut terminal = crate::sidebar::fixture::term(address);
     terminal.created_ms = created_ms;
@@ -16,6 +17,7 @@ fn worker(address: &str, parent: &str, created_ms: u64) -> Terminal {
     terminal
 }
 
+#[rustfmt::skip]
 fn nesting(terms: Vec<Terminal>) -> App {
     let mut app = app_with_terms(terms);
     app.shell.nest_worker_terminals = true;
@@ -24,30 +26,24 @@ fn nesting(terms: Vec<Terminal>) -> App {
     app
 }
 
+#[rustfmt::skip]
 fn promoted(app: &App) -> Vec<String> {
-    app.creation(None, false)
-        .unwrap()
-        .promotion
-        .expect("the unlabelled space is promoted")
-        .members
-        .into_iter()
-        .map(|member| member.terminal)
-        .collect()
+    app.creation(None, false).unwrap().promotion.expect("the unlabelled space is promoted").members.into_iter()
+        .map(|member| member.terminal).collect()
 }
 
+#[rustfmt::skip]
 #[tokio::test]
 async fn creation_promotions_match_the_projection_with_and_without_nesting() {
     for (nest, expected) in [(true, vec!["t3"]), (false, vec!["t3", "t5"])] {
-        let mut app = nesting(vec![
-            crate::sidebar::fixture::term("t3"),
-            worker("t5", "t3", 1),
-        ]);
+        let mut app = nesting(vec![crate::sidebar::fixture::term("t3"), worker("t5", "t3", 1)]);
         app.shell.nest_worker_terminals = nest;
         app.refresh_projection();
         assert_eq!(promoted(&app), expected, "nest={nest}");
     }
 }
 
+#[rustfmt::skip]
 #[tokio::test]
 async fn the_creation_re_read_drops_what_the_projection_drops() {
     // A popup-owned terminal is not projected, so its worker is an orphan
@@ -55,14 +51,11 @@ async fn the_creation_re_read_drops_what_the_projection_drops() {
     let mut popup = crate::sidebar::fixture::term("t7");
     popup.created_ms = 1;
     popup.labels.insert(popup::POPUP_LABEL.into(), "1".into());
-    let app = nesting(vec![
-        crate::sidebar::fixture::term("t3"),
-        popup,
-        worker("t8", "t7", 2),
-    ]);
+    let app = nesting(vec![crate::sidebar::fixture::term("t3"), popup, worker("t8", "t7", 2)]);
     assert_eq!(promoted(&app), ["t3", "t8"]);
 }
 
+#[rustfmt::skip]
 fn drawn_single(headers: bool) -> App {
     let mut app = single();
     app.shell.agent_panel_space_headers = headers;
@@ -71,6 +64,7 @@ fn drawn_single(headers: bool) -> App {
     app
 }
 
+#[rustfmt::skip]
 #[tokio::test]
 async fn worker_rows_open_with_or_without_headers_and_ordinary_rows_still_focus() {
     for headers in [true, false] {
@@ -87,14 +81,11 @@ async fn worker_rows_open_with_or_without_headers_and_ordinary_rows_still_focus(
     }
 }
 
+#[rustfmt::skip]
 #[tokio::test]
 async fn focus_agent_next_agent_and_the_mobile_switcher_open_a_worker_in_place() {
     let mut app = drawn_single(true);
-    assert_eq!(
-        crate::chrome::agents::ordered_agent_pane_ids(
-            &app.projection.snapshot,
-            app.shell.agent_panel_sort
-        ),
+    assert_eq!(crate::chrome::agents::ordered_agent_pane_ids(&app.projection.snapshot, app.shell.agent_panel_sort),
         ["t3", "t5", "t9"]
     );
     app.on_action(A::FocusAgent(1), 120);
@@ -108,28 +99,22 @@ async fn focus_agent_next_agent_and_the_mobile_switcher_open_a_worker_in_place()
     app.close_popup();
 
     app.mode = Mode::Navigate;
-    app.on_mobile_target(&ClientMobileTarget::Agent {
-        endpoint_id: crate::chrome::snapshot::ClientEndpointId::Local,
-        pane_id: "t5".into(),
-    });
+    app.on_mobile_target(&ClientMobileTarget::Agent { endpoint_id: crate::chrome::snapshot::ClientEndpointId::Local,
+        pane_id: "t5".into(), });
     assert_eq!(opened(&app), Some("t5"));
     assert_eq!(app.mode, Mode::Normal);
     assert!(app.navigate_target.is_none());
     assert_eq!(app.focused.as_deref(), Some("t3"));
 }
 
+#[rustfmt::skip]
 #[tokio::test]
 async fn a_remote_worker_opens_from_its_row_and_the_endpoint_walk() {
     let mut app = multi();
     focus(&mut app, "t1");
     draw(&mut app);
-    let rect = app
-        .hit_map
-        .endpoint_agents
-        .iter()
-        .find(|(_, _, id)| id == "host-a/t5")
-        .expect("the remote worker row is drawn")
-        .0;
+    let rect = app.hit_map.endpoint_agents.iter().find(|(_, _, id)| id == "host-a/t5")
+        .expect("the remote worker row is drawn").0;
     press(&mut app, rect);
     assert_eq!(opened(&app), Some("host-a/t5"));
     assert_eq!(app.focused.as_deref(), Some("t1"));

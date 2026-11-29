@@ -6,49 +6,26 @@ use crate::config::AgentPanelSortConfig::Spaces;
 use crate::project::project_with_options;
 use crate::sidebar::fixture::view;
 
+#[rustfmt::skip]
 fn text(item: &crate::chrome::mobile::MobileItem) -> String {
-    item.lines
-        .iter()
-        .map(|line| {
-            line.spans
-                .iter()
-                .map(|span| span.content.as_ref())
-                .collect::<String>()
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
+    item.lines.iter().map(|line| { line.spans.iter().map(|span| span.content.as_ref()).collect::<String>() })
+        .collect::<Vec<_>>().join("\n")
 }
 
+#[rustfmt::skip]
 #[test]
 fn a_hidden_workers_mobile_row_leads_with_its_own_name() {
     let snapshot = project_with_options(&view(plan_terminals(), vec![]), Some("t1"), NEST).snapshot;
     let endpoint = ClientShellEndpoint {
-        endpoint_id: ClientEndpointId::Local,
-        label: "local".into(),
-        status: ClientEndpointStatus::Online,
-        snapshot: Some(Box::new(snapshot.clone())),
-        snapshot_generation: Some(1),
-        agent_recency: Default::default(),
-    };
+        endpoint_id: ClientEndpointId::Local, label: "local".into(), status: ClientEndpointStatus::Online,
+        snapshot: Some(Box::new(snapshot.clone())), snapshot_generation: Some(1), agent_recency: Default::default(), };
     let endpoints = vec![endpoint];
-    let items = super::mobile_items(
-        &snapshot,
-        &endpoints,
-        &ClientEndpointId::Local,
-        &config(Spaces, true),
-        None,
-        80,
-    );
-    let worker = items
-        .iter()
-        .find(|item| {
-            matches!(
-                &item.target,
+    let items = super::mobile_items(&snapshot, &endpoints, &ClientEndpointId::Local, &config(Spaces, true), None, 80);
+    let worker = items.iter().find(|item| { matches!(&item.target,
                 Some(crate::chrome::render::ClientMobileTarget::Agent { pane_id, .. })
                     if pane_id == "t2"
             )
-        })
-        .expect("the worker has a mobile row");
+        }).expect("the worker has a mobile row");
     let text = text(worker);
     let first = text.lines().next().unwrap();
     assert!(first.contains("task-1"), "{text}");
