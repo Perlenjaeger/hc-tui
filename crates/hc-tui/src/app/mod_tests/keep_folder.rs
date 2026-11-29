@@ -1,6 +1,6 @@
-//! Keeping and splitting in an unlabelled folder space, as before worker
-//! keep: Peek's keep of an ordinary terminal still mints the space id it
-//! always did, and a split in a remote folder space still promotes that
+//! Keeping and splitting in an unlabelled folder space: Peek's keep of an
+//! ordinary terminal promotes the folder through the same adoption agreement
+//! as worker keep, and a split in a remote folder space still promotes that
 //! machine's space only.
 use super::endpoint_nav::{app_multi, pending_attach};
 use super::image_paste::{core_id, operations, settle};
@@ -91,7 +91,7 @@ pub(super) fn is_minted(id: &Value) -> bool {
 }
 
 #[tokio::test]
-async fn peek_keep_of_an_ordinary_terminal_in_a_folder_space_sends_its_usual_calls() {
+async fn peek_keep_of_an_ordinary_terminal_in_a_folder_space_agrees_the_adoption_first() {
     let mut app = app_multi(vec![agent("t3", "working"), agent("t4", "idle")], vec![]);
     app.area = (120, 40);
     pending_attach(&mut app);
@@ -105,27 +105,38 @@ async fn peek_keep_of_an_ordinary_terminal_in_a_folder_space_sends_its_usual_cal
     assert!(app.peek_key(&enter));
     settle(&mut app).await;
     let (calls, doc) = server.await.unwrap();
-    assert_eq!(
-        methods(&calls),
-        [
-            "terminal.get",
-            "terminal.label",
-            "doc.get",
-            "doc.set",
-            "terminal.keep"
-        ]
+    assert_eq!(calls[0].0, "terminal.get");
+    assert_eq!(calls[0].1["terminal"], "t4", "the kept terminal is checked");
+    let labels_at = calls
+        .iter()
+        .rposition(|(method, params)| method == "terminal.label" && params["terminal"] == "t4")
+        .expect("the kept terminal is labelled");
+    let adoption_at = calls
+        .iter()
+        .position(|(method, _)| method == "doc.set")
+        .expect("the adoption is written");
+    assert!(
+        adoption_at < labels_at,
+        "the adoption is agreed first: {calls:?}"
     );
-    // The label shape: a minted space and tab, and no `herdr.seen`.
-    let labels = &calls[1].1["labels"];
-    assert_eq!(calls[1].1["terminal"], "t4");
+    let labels = &calls[labels_at].1["labels"];
     assert_eq!(labels.as_object().unwrap().len(), 2, "{labels}");
     assert!(is_minted(&labels["herdr.space"]) && is_minted(&labels["herdr.tab"]));
-    assert_eq!(calls[4].1, json!({"terminal":"t4","keep":true}));
-    assert!(
-        doc.get("adoptions")
-            .is_none_or(|a| a.as_object().unwrap().is_empty()),
-        "no adoption is written: {doc}"
+    assert_eq!(
+        calls.last().unwrap().1,
+        json!({"terminal":"t4","keep":true})
     );
+    let adoption = doc["adoptions"]
+        .as_object()
+        .expect("the folder adoption is written")
+        .values()
+        .next()
+        .expect("one adoption");
+    assert_eq!(
+        adoption["name"], "proj",
+        "the readable folder label survives"
+    );
+    assert_eq!(labels["herdr.space"], adoption["space"]);
 }
 
 /// Peek's keep of an ordinary terminal must not touch the focused tab's saved
@@ -173,8 +184,12 @@ async fn peek_keep_saves_the_new_tab_under_its_minted_ids_and_leaves_the_focused
     assert_eq!(doc["tabs"][&old_key]["root"], saved_root);
     assert_eq!(doc["tabs"][&old_key]["name"], "saved name");
     assert_eq!(doc["tabs"][&old_key]["focused"], "t4");
-    // The new tab is saved under the ids its labels name.
-    let labels = &calls[1].1["labels"];
+    // The new tab is saved under the ids its final labels name.
+    let labels_at = calls
+        .iter()
+        .rposition(|(method, params)| method == "terminal.label" && params["terminal"] == "t6")
+        .expect("the kept terminal is labelled");
+    let labels = &calls[labels_at].1["labels"];
     let (space, tab) = (
         labels["herdr.space"].as_str().unwrap(),
         labels["herdr.tab"].as_str().unwrap(),
@@ -190,7 +205,7 @@ async fn peek_keep_saves_the_new_tab_under_its_minted_ids_and_leaves_the_focused
         serde_json::to_value(Tree::pane("t6")).unwrap(),
         "the new tab holds only the kept terminal"
     );
-    assert_eq!(doc["tabs"].as_object().unwrap().len(), 2, "{doc}");
+    assert_eq!(doc["tabs"].as_object().unwrap().len(), 3, "{doc}");
     assert_eq!(doc["active"][&space_key], json!(tab_key));
     assert_eq!(
         doc["order"][&space_key].as_array().unwrap().last(),
