@@ -103,7 +103,7 @@ async fn creation_uses_cas_agreed_adoption_and_preserves_foreign_labels() {
                 tab: old_tab,
                 labels: BTreeMap::new(),
             }],
-            stale_keys: Default::default(),
+            stale_tabs: Default::default(),
         }),
         report_created: false,
         order: vec![],
@@ -205,7 +205,7 @@ async fn creation_reuses_a_stored_tab_carried_only_by_a_current_member() {
                 tab: old_tab,
                 labels: BTreeMap::new(),
             }],
-            stale_keys: Default::default(),
+            stale_tabs: Default::default(),
         }),
         report_created: false,
         order: vec![],
@@ -323,12 +323,12 @@ fn stale_key_detection_scopes_to_live_nonmembers_on_the_promotion_machine() {
                  members: Vec<Member>| {
         let mut inventory = hc_proto::inventory::Inventory::default();
         inventory.replace(1, terminals);
-        Promotion::stale_keys(&document, &inventory, machine, &key, &adoption, &members)
+        Promotion::stale_tabs(&document, &inventory, machine, &key, &adoption, &members)
     };
 
     assert_eq!(
         stale(None, vec![carrier("t9", "live")], vec![member("t1")]),
-        BTreeSet::from([tab.clone()])
+        BTreeMap::from([(tab.clone(), "stored-tab".into())])
     );
     for (address, state, members) in [
         ("t9", "finished", vec![member("t1")]),
@@ -346,7 +346,7 @@ fn stale_key_detection_scopes_to_live_nonmembers_on_the_promotion_machine() {
             vec![carrier("host-a/t9", "live")],
             vec![member("host-a/t1")],
         ),
-        BTreeSet::from([tab])
+        BTreeMap::from([(tab, "stored-tab".into())])
     );
 }
 

@@ -268,7 +268,7 @@ impl App {
                     custom_label: space.custom_name,
                     ..Default::default()
                 };
-                let stale_keys = Promotion::stale_keys(
+                let stale_tabs = Promotion::stale_tabs(
                     &own_document,
                     &self.view.inventory,
                     machine,
@@ -280,7 +280,7 @@ impl App {
                     key,
                     proposal,
                     members,
-                    stale_keys,
+                    stale_tabs,
                 }
             }),
         })

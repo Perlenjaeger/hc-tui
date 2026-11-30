@@ -36,7 +36,7 @@ fn keep() -> Action {
                 tab: old.tab,
                 labels: BTreeMap::new(),
             }],
-            stale_keys: Default::default(),
+            stale_tabs: Default::default(),
         })),
     }
 }
