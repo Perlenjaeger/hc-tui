@@ -42,10 +42,14 @@ pub(super) async fn agree(
             .entry(promotion.key.clone())
             .or_insert_with(|| promotion.proposal.clone());
         for (key, raw) in &promotion.proposal.tabs {
-            chosen
-                .tabs
-                .entry(key.clone())
-                .or_insert_with(|| raw.clone());
+            if promotion.stale_keys.contains(key) {
+                chosen.tabs.insert(key.clone(), raw.clone());
+            } else {
+                chosen
+                    .tabs
+                    .entry(key.clone())
+                    .or_insert_with(|| raw.clone());
+            }
         }
         if chosen.machine != promotion.proposal.machine {
             return Err("Adoption machine changed".into());
