@@ -266,3 +266,45 @@ async fn float_selection_drag_builds_no_visible_popup_frame() {
         "a drag must not copy one String per visible cell"
     );
 }
+
+#[tokio::test]
+async fn output_after_a_finished_float_selection_keeps_ctrl_c_copy_stable() {
+    let mut app = shown_float_app(history_vt(5));
+    app.shell.copy_on_select = false;
+    let out = capture_host(&mut app);
+    let hit = popup_hit(&app);
+
+    press(&mut app, &hit, 0, 0);
+    drag(&mut app, hit.inner_rect.x + 5, hit.inner_rect.y);
+    release(&mut app, hit.inner_rect.x + 5, hit.inner_rect.y);
+    assert!(
+        out.lock().unwrap().is_empty(),
+        "release copies nothing when copy_on_select is off"
+    );
+
+    app.popup
+        .as_mut()
+        .and_then(|popup| popup.pane.vt())
+        .expect("popup vt")
+        .feed(b"\r\nline06\r\nline07\r\nline08");
+    assert!(
+        app.selection.as_ref().is_some_and(|s| s.is_visible()),
+        "the finished selection stays visible behind new output"
+    );
+
+    app.on_input(
+        input::UiEvent::Key(term_key(
+            hc_vt::Key::Char('c'),
+            hc_vt::Mods::CTRL,
+            hc_vt::Action::Press,
+        )),
+        80,
+    );
+    let expected = crate::selection::osc52_sequence(b"line01");
+    assert_eq!(
+        out.lock().unwrap().as_slice(),
+        expected.as_bytes(),
+        "Ctrl+C copies the retained history selection"
+    );
+    assert!(app.selection.is_none(), "Ctrl+C clears the selection");
+}
